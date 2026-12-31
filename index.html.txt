@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Turnaround Ops Tracker — Viva</title>
+
+  <!-- Etiquetas PWA -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Turnaround">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background-color: #090d16; color: #f8fafc; }
+    .mono { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen pb-16 antialiased">
+
+  <!-- HEADER FIJO -->
+  <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-700/80 shadow-lg">
+    <div class="max-w-3xl mx-auto px-3 py-2.5 space-y-2">
+
+      <!-- Fila 1: Título + Timer ETD -->
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm font-bold tracking-wide text-slate-100 uppercase">Turnaround Ops</h1>
+            <span id="saveBadge" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              Guardado automático
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400">Control de tiempos &bull; DOC.OTP.001-25</p>
+        </div>
+
+        <!-- TIMER / CUENTA REGRESIVA ETD -->
+        <div id="etdTimerBox" class="text-right px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/90 min-w-[122px]">
+          <div id="etdTimerValue" class="mono text-lg font-extrabold leading-none text-slate-100">--:--:--</div>
+          <div id="etdTimerLabel" class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-0.5">Hora actual</div>
+        </div>
+      </div>
+
+      <!-- Fila 2: IN / OUT -->
+      <div class="grid grid-cols-2 gap-2">
+        <div class="flex items-center justify-between bg-slate-950/90 border border-slate-700/80 rounded-lg px-3 py-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">IN</span>
+          <span id="topInTime" class="mono text-lg font-extrabold text-sky-400">--:--</span>
+        </div>
+        <div class="flex items-center justify-between bg-slate-950/90 border border-slate-700/80 rounded-lg px-3 py-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">OUT</span>
+          <span id="topOutTime" class="mono text-lg font-extrabold text-emerald-400">--:--</span>
+        </div>
+      </div>
+
+      <!-- Fila 3: KPIs -->
+      <div class="grid grid-cols-4 gap-1.5 text-center">
+        <div class="bg-slate-800/70 rounded-md py-1 px-1 border border-slate-700/50">
+          <div class="text-[9px] text-slate-400 uppercase">Límite TAT</div>
+          <div id="kpiLimit" class="mono text-xs font-bold text-slate-100">--:--</div>
+        </div>
+        <div class="bg-slate-800/70 rounded-md py-1 px-1 border border-slate-700/50">
+          <div class="text-[9px] text-slate-400 uppercase">Turnaround</div>
+          <div id="kpiTat" class="mono text-xs font-bold text-slate-100">-- min</div>
+        </div>
+        <div class="bg-slate-800/70 rounded-md py-1 px-1 border border-slate-700/50">
+          <div class="text-[9px] text-slate-400 uppercase">vs Tránsito</div>
+          <div id="kpiVsTat" class="mono text-xs font-bold text-slate-300">--</div>
+        </div>
+        <div class="bg-slate-800/70 rounded-md py-1 px-1 border border-slate-700/50">
+          <div class="text-[9px] text-slate-400 uppercase">vs STD</div>
+          <div id="kpiVsStd" class="mono text-xs font-bold text-slate-300">--</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-3 pt-4 space-y-4">
+
+    <!-- DATOS DEL VUELO -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-3">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div>
+          <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Vuelo / Ruta</label>
+          <input id="flightNum" type="text" placeholder="VB 4020 MTY-CUN" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+        </div>
+        <div>
+          <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Matrícula / Pos.</label>
+          <input id="tailPos" type="text" placeholder="XA-VAA / Pos 12" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+        </div>
+        <div>
+          <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">STD / ETD Salida</label>
+          <input id="stdTime" type="time" class="mono w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+        </div>
+        <div>
+          <label class="block text-[10px] uppercase tracking-wider text-slate-400 mb-1">Tránsito (min)</label>
+          <input id="tatAllowed" type="number" min="1" value="40" class="mono w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+        </div>
+      </div>
+
+      <!-- SELECTOR MODO + CAMBIO DE TRIPULACIÓN -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div class="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-700">
+          <button type="button" id="modeTransit" class="px-3 py-1.5 rounded-md text-xs font-semibold transition">
+            Tránsito (Normal)
+          </button>
+          <button type="button" id="modeFirstWave" class="px-3 py-1.5 rounded-md text-xs font-semibold transition">
+            First Wave (Pernocta)
+          </button>
+        </div>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-700 text-xs text-slate-200">
+          <input id="noCrewChange" type="checkbox" class="rounded accent-emerald-500 w-4 h-4">
+          Sin cambio de tripulación
+        </label>
+      </div>
+    </section>
+
+    <!-- TABLA DE EVENTOS -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Tiempos de Atención</h2>
+        <span class="text-[10px] text-slate-400">Escribe nota/motivo para ver sugerencias Viva</span>
+      </div>
+      <div id="eventsContainer" class="space-y-2"></div>
+    </section>
+
+    <!-- CÓDIGOS DE DEMORA -->
+    <section class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Códigos de Demora</h2>
+        <button type="button" id="openCatalogBtn" class="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/40">
+          Catálogo rápido
+        </button>
+      </div>
+
+      <!-- Franja consolidada de recomendaciones no definitivas -->
+      <div id="suggestedStrip" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-lg p-2.5 space-y-1.5">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+          Sugerencias detectadas (no definitivas — conciliar ACARS/MVT/AIMS)
+        </div>
+        <div id="suggestedChips" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div id="delayRows" class="space-y-2"></div>
+
+      <div class="flex items-center justify-between pt-1">
+        <button type="button" id="addDelayBtn" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100">
+          + Agregar código
+        </button>
+        <div class="text-xs text-slate-400">
+          Total codificado: <span id="totalCodedMin" class="mono font-bold text-slate-100">0</span> min
+        </div>
+      </div>
+    </section>
+
+    <!-- ACCIONES -->
+    <section class="grid grid-cols-2 gap-2.5">
+      <button type="button" id="copyReportBtn" class="py-3 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 text-white shadow">
+        Copiar reporte WhatsApp
+      </button>
+      <button type="button" id="clearAllBtn" class="py-3 rounded-xl font-bold text-sm bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40">
+        Limpiar todo
+      </button>
+    </section>
+  </main>
+
+  <!-- MODAL CATÁLOGO -->
+  <div id="catalogModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-lg max-h-[82vh] flex flex-col overflow-hidden">
+      <div class="p-3 border-b border-slate-700 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-100">Catálogo Viva DOC.OTP.001-25 (Sugerencias)</h3>
+        <button type="button" id="closeCatalogBtn" class="text-slate-400 hover:text-white text-lg px-2">&times;</button>
+      </div>
+      <div class="p-3 border-b border-slate-800">
+        <input id="catalogSearch" type="text" placeholder="Buscar código o palabra clave (ej. combustible, 87D, silla)..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white">
+      </div>
+      <div id="catalogList" class="p-3 overflow-y-auto space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- MODAL CONFIRMAR LIMPIEZA -->
+  <div id="clearModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-sm p-4 space-y-3">
+      <h3 class="text-sm font-bold text-white">¿Limpiar todos los datos del vuelo?</h3>
+      <p class="text-xs text-slate-400">Esto borrará tiempos, notas, códigos de demora y los datos guardados en este dispositivo.</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="cancelClearBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200">Cancelar</button>
+        <button type="button" id="confirmClearBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white">Sí, limpiar todo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-800 border border-emerald-500/50 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-xl"></div>
+
+  <script>
+    const STORAGE_KEY = 'turnaround_viva_last_flight_v1';
+
+    const EVENTS_DEF = [
+      { id: 'calzos', label: 'Calzos puestos', fwLabel: 'Llegada a posición' },
+      { id: 'apertura', label: 'Apertura de puerta' },
+      { id: 'desembarque_ini', label: 'Inicio desembarque', fwNa: true },
+      { id: 'desembarque_fin', label: 'Fin desembarque', fwNa: true },
+      { id: 'baja_crew', label: 'Baja tripulación', crewNa: true },
+      { id: 'sube_crew', label: 'Sube tripulación', crewNa: true },
+      { id: 'abordaje_ini', label: 'Inicio abordaje' },
+      { id: 'abordaje_fin', label: 'Fin abordaje' },
+      { id: 'cierre', label: 'Cierre de puerta' },
+      { id: 'pushback', label: 'Pushback' }
+    ];
+
+    const VIVA_CATALOG = [
+      { code: '5A', desc: 'Falta de personal de Tráfico', kw: ['trafico', 'personal trafico', 'documentacion'] },
+      { code: '5B', desc: 'Falta de personal de Carga', kw: ['personal carga', 'cargo'] },
+      { code: '5C', desc: 'Falta de personal en Rampa', kw: ['rampa', 'personal rampa', 'equipajeros'] },
+      { code: '5D', desc: 'Falta de personal de Mantenimiento', kw: ['personal mantenimiento'] },
+      { code: '11', desc: 'Aceptación de pasajeros después del cierre', kw: ['reapertura', 'go now', 'tarde cierre'] },
+      { code: '14', desc: 'Búsqueda de equipaje documentado', kw: ['busqueda', 'no show', 'equipaje'] },
+      { code: '15F', desc: 'Pasajero perturbador / conflictivo', kw: ['conflictivo', 'ebrio', 'agresivo', 'perturbador'] },
+      { code: '19A', desc: 'Pasajero con asistencia especial (PMR)', kw: ['pmr', 'movilidad', 'visual', 'auditiva'] },
+      { code: '19B', desc: 'Falta de sillas de ruedas o proveedor tarde', kw: ['silla', 'wheelchair', 'pasillera'] },
+      { code: '19C', desc: 'Pasajero enfermo / ambulancia / otros', kw: ['enfermo', 'medico', 'ambulancia', 'paramedico'] },
+      { code: '31C', desc: 'W&B erróneo o tarde', kw: ['w&b', 'peso y balance', 'loadsheet'] },
+      { code: '31D', desc: 'Plan de vuelo erróneo o tarde', kw: ['plan de vuelo', 'despacho'] },
+      { code: '34A', desc: 'Equipo de apoyo terrestre GSE (falla/falta)', kw: ['gse', 'tractor', 'paymover', 'escalera', 'banda gse', 'conos'] },
+      { code: '35A', desc: 'Limpieza ordinaria — Prestador (FW)', kw: ['limpieza', 'aseo', 'basura'] },
+      { code: '35B', desc: 'Limpieza ordinaria — Sobrecargos', kw: ['limpieza sobrecargo', 'aseo cabina'] },
+      { code: '35C', desc: 'Limpieza extraordinaria (vómito/biológico)', kw: ['vomito', 'biologico', 'suciedad excesiva'] },
+      { code: '36A', desc: 'Combustible llegando tarde', kw: ['combustible', 'fuel', 'pipa', 'tarde'] },
+      { code: '36B', desc: 'Combustible servicio lento', kw: ['combustible lento', 'presion baja', 'bombeo'] },
+      { code: '36C', desc: 'Combustible falla vehículo o infraestructura', kw: ['hidrante', 'manguera', 'valvula', 'bomba combustible'] },
+      { code: '37', desc: 'Comisariato faltante, tarde o erróneo', kw: ['comisariato', 'catering'] },
+      { code: '42', desc: 'Mantenimiento programado', kw: ['mantenimiento programado', 'pernocta'] },
+      { code: '43', desc: 'Mantenimiento no programado / MEL', kw: ['mantenimiento', 'falla', 'mel', 'diferido'] },
+      { code: '44', desc: 'Falla APU', kw: ['apu'] },
+      { code: '58A', desc: 'Sistema de documentación y abordaje', kw: ['gonow', 'skyspeed', 'impresora', 'quiosco', 'internet'] },
+      { code: '58B', desc: 'Sistema interno W&B', kw: ['sistema w&b', 'caida loadsheet'] },
+      { code: '63', desc: 'Pilotos presentándose tarde o procedimiento', kw: ['piloto', 'capitan', 'primer oficial'] },
+      { code: '66', desc: 'Sobrecargos presentándose tarde o procedimiento', kw: ['sobrecargo', 'tripulacion cabina'] },
+      { code: '71', desc: 'Meteorología en aeropuerto de salida', kw: ['lluvia', 'tormenta', 'niebla', 'clima', 'wx', 'metar', 'viento'] },
+      { code: '72', desc: 'Meteorología en aeropuerto de destino', kw: ['clima destino', 'wx destino'] },
+      { code: '81', desc: 'Control de flujo / saturación espacio aéreo', kw: ['flujo', 'slot', 'cta', 'saturacion'] },
+      { code: '85', desc: 'Seguridad obligatoria (AFAC, TSA, GN)', kw: ['afac', 'tsa', 'gn', 'guardia', 'inspeccion'] },
+      { code: '86', desc: 'Migración, Aduana, Sanitaria', kw: ['migracion', 'aduana', 'sanitaria'] },
+      { code: '87A', desc: 'Aerocares / Cobus', kw: ['cobus', 'aerocar', 'autobus', 'bus', 'remota'] },
+      { code: '87B', desc: 'Filtros de seguridad saturados', kw: ['filtro', 'filtros saturados'] },
+      { code: '87D', desc: 'Pasillo telescópico (Jet bridge)', kw: ['pasillo', 'jet bridge', 'puente'] },
+      { code: '87E', desc: 'Bandas de equipaje del aeropuerto', kw: ['banda', 'cinta'] },
+      { code: '87F', desc: 'Posiciones saturadas / asignación tardía', kw: ['posicion', 'stand', 'ocupada', 'saturada'] },
+      { code: '87G', desc: 'Rodaje prolongado', kw: ['rodaje', 'taxi'] },
+      { code: '89', desc: 'Restricción en aeropuerto de origen', kw: ['notam', 'autorizacion remolque', 'cierre pista'] },
+      { code: '92', desc: 'Pasajeros en conexión', kw: ['conexion', 'espera pax'] },
+      { code: '95', desc: 'Cambio de tripulación / pilotos / sobrecargos', kw: ['cambio tripulacion', 'crew change', 'rol'] }
+    ];
+
+    function defaultState() {
+      return {
+        flightNum: '',
+        tailPos: '',
+        stdTime: '',
+        tatAllowed: '40',
+        mode: 'transit',
+        noCrewChange: false,
+        times: {},
+        notes: {},
+        delays: []
+      };
+    }
+
+    let state = defaultState();
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function flashSaved() {
+      const badge = document.getElementById('saveBadge');
+      if (!badge) return;
+      badge.textContent = 'Guardado ✓';
+      clearTimeout(flashSaved._t);
+      flashSaved._t = setTimeout(() => { badge.textContent = 'Guardado automático'; }, 1200);
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        flashSaved();
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = Object.assign(defaultState(), parsed);
+          state.times = state.times || {};
+          state.notes = state.notes || {};
+          state.delays = Array.isArray(state.delays) ? state.delays : [];
+        }
+      } catch (e) {
+        state = defaultState();
+      }
+    }
+
+    function normalizeText(t) {
+      return (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    function getSuggestionsForText(text) {
+      const clean = normalizeText(text);
+      if (!clean.trim()) return [];
+      return VIVA_CATALOG.filter(item => item.kw.some(k => clean.includes(k))).slice(0, 4);
+    }
+
+    function toMinutes(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return null;
+      const [h, m] = hhmm.split(':').map(Number);
+      if (isNaN(h) || isNaN(m)) return null;
+      return h * 60 + m;
+    }
+
+    function diffMinutes(startHHMM, endHHMM) {
+      const a = toMinutes(startHHMM);
+      const b = toMinutes(endHHMM);
+      if (a === null || b === null) return null;
+      let d = b - a;
+      if (d < -720) d += 1440;
+      if (d > 720) d -= 1440;
+      return d;
+    }
+
+    function formatMinutesToHHMM(totalMin) {
+      const m = ((totalMin % 1440) + 1440) % 1440;
+      const hh = String(Math.floor(m / 60)).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function nowHHMM() {
+      const d = new Date();
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function isEventDisabled(ev) {
+      if (state.mode === 'first_wave' && ev.fwNa) return 'N/A - First Wave';
+      if (state.noCrewChange && ev.crewNa) return 'N/A - Misma trip.';
+      return null;
+    }
+
+    function updateModeButtons() {
+      const tBtn = document.getElementById('modeTransit');
+      const fBtn = document.getElementById('modeFirstWave');
+      if (state.mode === 'transit') {
+        tBtn.className = 'px-3 py-1.5 rounded-md text-xs font-bold bg-emerald-600 text-white transition';
+        fBtn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition';
+      } else {
+        fBtn.className = 'px-3 py-1.5 rounded-md text-xs font-bold bg-sky-600 text-white transition';
+        tBtn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition';
+      }
+      document.getElementById('noCrewChange').checked = !!state.noCrewChange;
+    }
+
+    function renderEvents() {
+      const container = document.getElementById('eventsContainer');
+      container.innerHTML = '';
+
+      let prevActiveTime = null;
+
+      EVENTS_DEF.forEach((ev) => {
+        const disabledReason = isEventDisabled(ev);
+        const label = (state.mode === 'first_wave' && ev.fwLabel) ? ev.fwLabel : ev.label;
+        const val = state.times[ev.id] || '';
+        const note = state.notes[ev.id] || '';
+
+        let durText = '';
+        if (!disabledReason && val && prevActiveTime) {
+          const d = diffMinutes(prevActiveTime, val);
+          if (d !== null) durText = `${d >= 0 ? '+' : ''}${d} min`;
+        }
+        if (!disabledReason && val) prevActiveTime = val;
+
+        const suggestions = disabledReason ? [] : getSuggestionsForText(note);
+
+        const row = document.createElement('div');
+        row.className = `rounded-lg border p-2.5 ${disabledReason ? 'bg-slate-950/40 border-slate-800/60 opacity-55' : 'bg-slate-950/80 border-slate-800'}`;
+
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold text-slate-100 truncate">${label}</span>
+                ${disabledReason ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">${disabledReason}</span>` : ''}
+                ${durText ? `<span class="mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300 font-semibold">${durText}</span>` : ''}
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <input type="time" data-time-id="${ev.id}" value="${val}" ${disabledReason ? 'disabled' : ''}
+                class="mono bg-slate-900 border border-slate-700 rounded-md px-2 py-1 text-xs text-white focus:outline-none focus:border-emerald-500 disabled:opacity-50">
+              <button type="button" data-now-id="${ev.id}" ${disabledReason ? 'disabled' : ''}
+                class="px-2 py-1 rounded-md text-[11px] font-bold bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/30 disabled:opacity-40">
+                Ahora
+              </button>
+            </div>
+          </div>
+          ${disabledReason ? '' : `
+            <div class="mt-2 space-y-1.5">
+              <input type="text" data-note-id="${ev.id}" value="${note.replace(/"/g, '&quot;')}"
+                placeholder="Nota / motivo (opcional)..."
+                class="w-full bg-slate-900/90 border border-slate-800 rounded-md px-2 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500/60">
+              ${suggestions.length ? `
+                <div class="flex flex-wrap items-center gap-1">
+                  <span class="text-[9px] text-amber-400 font-semibold">Sug.:</span>
+                  ${suggestions.map(s => `
+                    <button type="button" data-add-code="${s.code}" data-add-desc="${s.desc}"
+                      class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-200 hover:bg-amber-500/25">
+                      ${s.code} + Usar
+                    </button>
+                  `).join('')}
+                </div>
+              ` : ''}
+            </div>
+          `}
+        `;
+
+        container.appendChild(row);
+      });
+
+      container.querySelectorAll('[data-time-id]').forEach(inp => {
+        inp.addEventListener('change', (e) => {
+          state.times[e.target.dataset.timeId] = e.target.value;
+          saveState();
+          renderEvents();
+          updateMetrics();
+        });
+      });
+
+      container.querySelectorAll('[data-now-id]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          state.times[e.target.dataset.nowId] = nowHHMM();
+          saveState();
+          renderEvents();
+          updateMetrics();
+        });
+      });
+
+      container.querySelectorAll('[data-note-id]').forEach(inp => {
+        inp.addEventListener('input', (e) => {
+          state.notes[e.target.dataset.noteId] = e.target.value;
+          saveState();
+          renderSuggestedStrip();
+        });
+        inp.addEventListener('blur', () => renderEvents());
+      });
+
+      container.querySelectorAll('[data-add-code]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          addDelayCode(e.target.dataset.addCode, e.target.dataset.addDesc);
+        });
+      });
+    }
+
+    function renderSuggestedStrip() {
+      const found = new Map();
+      EVENTS_DEF.forEach(ev => {
+        if (isEventDisabled(ev)) return;
+        getSuggestionsForText(state.notes[ev.id] || '').forEach(s => found.set(s.code, s));
+      });
+      const strip = document.getElementById('suggestedStrip');
+      const box = document.getElementById('suggestedChips');
+      if (!found.size) {
+        strip.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      strip.classList.remove('hidden');
+      box.innerHTML = Array.from(found.values()).map(s => `
+        <button type="button" data-strip-code="${s.code}" data-strip-desc="${s.desc}"
+          class="text-[11px] px-2 py-1 rounded-md bg-amber-500/20 border border-amber-400/50 text-amber-100 hover:bg-amber-500/30">
+          <strong>${s.code}</strong> · ${s.desc} (+ Usar)
+        </button>
+      `).join('');
+      box.querySelectorAll('[data-strip-code]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          addDelayCode(e.currentTarget.dataset.stripCode, e.currentTarget.dataset.stripDesc);
+        });
+      });
+    }
+
+    function addDelayCode(code = '', desc = '', min = '') {
+      state.delays.push({ code, min, desc });
+      saveState();
+      renderDelays();
+      showToast(code ? `Código ${code} agregado` : 'Fila de demora agregada');
+    }
+
+    function renderDelays() {
+      const box = document.getElementById('delayRows');
+      box.innerHTML = '';
+      let total = 0;
+
+      if (!state.delays.length) {
+        box.innerHTML = '<div class="text-xs text-slate-500 italic">Sin códigos registrados.</div>';
+      }
+
+      state.delays.forEach((d, idx) => {
+        total += parseInt(d.min, 10) || 0;
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-1.5 items-center';
+        row.innerHTML = `
+          <input type="text" data-d-code="${idx}" value="${d.code || ''}" placeholder="Cód." class="mono col-span-2 bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs uppercase text-amber-300 font-bold">
+          <input type="number" data-d-min="${idx}" value="${d.min || ''}" placeholder="Min" class="mono col-span-2 bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-white">
+          <input type="text" data-d-desc="${idx}" value="${(d.desc || '').replace(/"/g, '&quot;')}" placeholder="Descripción del evento..." class="col-span-7 bg-slate-950 border border-slate-700 rounded-md px-2 py-1.5 text-xs text-slate-200">
+          <button type="button" data-d-del="${idx}" class="col-span-1 text-rose-400 hover:text-rose-300 text-sm font-bold">&times;</button>
+        `;
+        box.appendChild(row);
+      });
+
+      document.getElementById('totalCodedMin').textContent = total;
+
+      box.querySelectorAll('[data-d-code]').forEach(el => {
+        el.addEventListener('input', e => {
+          state.delays[e.target.dataset.dCode].code = e.target.value.toUpperCase();
+          saveState();
+        });
+      });
+      box.querySelectorAll('[data-d-min]').forEach(el => {
+        el.addEventListener('input', e => {
+          state.delays[e.target.dataset.dMin].min = e.target.value;
+          let sum = 0;
+          state.delays.forEach(x => sum += parseInt(x.min, 10) || 0);
+          document.getElementById('totalCodedMin').textContent = sum;
+          saveState();
+        });
+      });
+      box.querySelectorAll('[data-d-desc]').forEach(el => {
+        el.addEventListener('input', e => {
+          state.delays[e.target.dataset.dDesc].desc = e.target.value;
+          saveState();
+        });
+      });
+      box.querySelectorAll('[data-d-del]').forEach(el => {
+        el.addEventListener('click', e => {
+          state.delays.splice(Number(e.target.dataset.dDel), 1);
+          saveState();
+          renderDelays();
+        });
+      });
+    }
+
+    function updateMetrics() {
+      const inTime = state.times.calzos || '';
+      const outTime = state.times.pushback || '';
+      const tatAllowed = parseInt(state.tatAllowed, 10) || 0;
+
+      document.getElementById('topInTime').textContent = inTime || '--:--';
+      document.getElementById('topOutTime').textContent = outTime || '--:--';
+
+      const inMin = toMinutes(inTime);
+      const limitMin = (inMin !== null && tatAllowed > 0) ? (inMin + tatAllowed) : null;
+      document.getElementById('kpiLimit').textContent = limitMin !== null ? formatMinutesToHHMM(limitMin) : '--:--';
+
+      const tat = (inTime && outTime) ? diffMinutes(inTime, outTime) : null;
+      document.getElementById('kpiTat').textContent = tat !== null ? `${tat} min` : '-- min';
+
+      const vsTatEl = document.getElementById('kpiVsTat');
+      if (tat !== null && tatAllowed > 0) {
+        const diff = tat - tatAllowed;
+        vsTatEl.textContent = `${diff > 0 ? '+' : ''}${diff} min`;
+        vsTatEl.className = `mono text-xs font-bold ${diff > 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+      } else {
+        vsTatEl.textContent = '--';
+        vsTatEl.className = 'mono text-xs font-bold text-slate-300';
+      }
+
+      const vsStdEl = document.getElementById('kpiVsStd');
+      if (outTime && state.stdTime) {
+        const dStd = diffMinutes(state.stdTime, outTime);
+        vsStdEl.textContent = `${dStd > 0 ? '+' : ''}${dStd} min`;
+        vsStdEl.className = `mono text-xs font-bold ${dStd > 0 ? 'text-rose-400' : 'text-emerald-400'}`;
+      } else {
+        vsStdEl.textContent = '--';
+        vsStdEl.className = 'mono text-xs font-bold text-slate-300';
+      }
+    }
+
+    function updateTimer() {
+      const box = document.getElementById('etdTimerBox');
+      const valEl = document.getElementById('etdTimerValue');
+      const lblEl = document.getElementById('etdTimerLabel');
+      const now = new Date();
+
+      if (!state.stdTime) {
+        valEl.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+        lblEl.textContent = 'Hora actual';
+        box.className = 'text-right px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800/90 min-w-[122px]';
+        valEl.className = 'mono text-lg font-extrabold leading-none text-slate-100';
+        lblEl.className = 'text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-0.5';
+        return;
+      }
+
+      const [sh, sm] = state.stdTime.split(':').map(Number);
+      const target = new Date(now);
+      target.setHours(sh, sm, 0, 0);
+      let diffSec = Math.floor((target - now) / 1000);
+      if (diffSec < -43200) diffSec += 86400;
+      if (diffSec > 43200) diffSec -= 86400;
+
+      const neg = diffSec < 0;
+      const absSec = Math.abs(diffSec);
+      const hh = Math.floor(absSec / 3600);
+      const mm = Math.floor((absSec % 3600) / 60);
+      const ss = absSec % 60;
+      const display = (hh > 0 ? `${String(hh).padStart(2, '0')}:` : '') + `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+      valEl.textContent = `${neg ? '-' : ''}${display}`;
+
+      const inMin = toMinutes(state.times.calzos);
+      const stdMin = toMinutes(state.stdTime);
+      const tatAllowed = parseInt(state.tatAllowed, 10) || 0;
+      const tatExceedsStd = (inMin !== null && stdMin !== null && tatAllowed > 0) && ((inMin + tatAllowed) > stdMin);
+
+      if (diffSec < 0 || tatExceedsStd) {
+        box.className = 'text-right px-3 py-1.5 rounded-lg border border-rose-500/60 bg-rose-950/60 min-w-[122px]';
+        valEl.className = 'mono text-lg font-extrabold leading-none text-rose-400';
+        lblEl.className = 'text-[10px] font-bold uppercase tracking-wider text-rose-300 mt-0.5';
+        lblEl.textContent = 'Demorado';
+      } else if (diffSec <= 1200) {
+        box.className = 'text-right px-3 py-1.5 rounded-lg border border-amber-500/60 bg-amber-950/60 min-w-[122px]';
+        valEl.className = 'mono text-lg font-extrabold leading-none text-amber-300';
+        lblEl.className = 'text-[10px] font-bold uppercase tracking-wider text-amber-200 mt-0.5';
+        lblEl.textContent = 'Cuadrar vuelo';
+      } else {
+        box.className = 'text-right px-3 py-1.5 rounded-lg border border-emerald-500/60 bg-emerald-950/60 min-w-[122px]';
+        valEl.className = 'mono text-lg font-extrabold leading-none text-emerald-400';
+        lblEl.className = 'text-[10px] font-bold uppercase tracking-wider text-emerald-300 mt-0.5';
+        lblEl.textContent = 'En tiempo';
+      }
+    }
+
+    function renderCatalog(filter = '') {
+      const q = normalizeText(filter);
+      const list = document.getElementById('catalogList');
+      const items = VIVA_CATALOG.filter(i => !q || normalizeText(i.code).includes(q) || normalizeText(i.desc).includes(q) || i.kw.some(k => k.includes(q)));
+      list.innerHTML = items.map(i => `
+        <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-950 border border-slate-800">
+          <div>
+            <span class="mono font-bold text-amber-300 mr-1.5">${i.code}</span>
+            <span class="text-slate-200">${i.desc}</span>
+          </div>
+          <button type="button" data-cat-add="${i.code}" data-cat-desc="${i.desc}" class="shrink-0 px-2 py-1 rounded bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 font-semibold">+ Agregar</button>
+        </div>
+      `).join('') || '<div class="text-slate-500 text-center py-4">Sin coincidencias</div>';
+      list.querySelectorAll('[data-cat-add]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          addDelayCode(e.currentTarget.dataset.catAdd, e.currentTarget.dataset.catDesc);
+          document.getElementById('catalogModal').classList.add('hidden');
+        });
+      });
+    }
+
+    function copyWhatsAppReport() {
+      const lines = [
+        `*REPORTE TURNAROUND* ${state.flightNum || ''}`.trim(),
+        `IN: *${state.times.calzos || '--:--'}* | OUT: *${state.times.pushback || '--:--'}*`,
+        `STD/ETD: ${state.stdTime || '--:--'} | Tránsito: ${state.tatAllowed || '--'} min`,
+        `Modo: ${state.mode === 'first_wave' ? 'First Wave' : 'Tránsito'}${state.noCrewChange ? ' | Sin cambio de tripulación' : ''}`,
+        state.tailPos ? `Aeronave/Pos: ${state.tailPos}` : null,
+        '',
+        '*Tiempos:*'
+      ].filter(x => x !== null);
+
+      EVENTS_DEF.forEach(ev => {
+        const disabled = isEventDisabled(ev);
+        const label = (state.mode === 'first_wave' && ev.fwLabel) ? ev.fwLabel : ev.label;
+        if (disabled) {
+          lines.push(`• ${label}: ${disabled}`);
+        } else {
+          const t = state.times[ev.id] || '--:--';
+          const n = state.notes[ev.id] ? ` _(${state.notes[ev.id]})_` : '';
+          lines.push(`• ${label}: ${t}${n}`);
+        }
+      });
+
+      if (state.delays.length) {
+        lines.push('', '*Códigos de demora:*');
+        state.delays.forEach(d => {
+          lines.push(`• ${d.code || 'S/C'} (${d.min || 0} min): ${d.desc || ''}`.trim());
+        });
+      }
+
+      navigator.clipboard.writeText(lines.join('\n')).then(() => {
+        showToast('Reporte copiado para WhatsApp ✓');
+      }).catch(() => {
+        showToast('No se pudo copiar automáticamente');
+      });
+    }
+
+    // Inicialización
+    loadState();
+
+    document.getElementById('flightNum').value = state.flightNum;
+    document.getElementById('tailPos').value = state.tailPos;
+    document.getElementById('stdTime').value = state.stdTime;
+    document.getElementById('tatAllowed').value = state.tatAllowed;
+
+    ['flightNum', 'tailPos', 'stdTime', 'tatAllowed'].forEach(id => {
+      document.getElementById(id).addEventListener('input', e => {
+        state[id] = e.target.value;
+        saveState();
+        updateMetrics();
+        updateTimer();
+      });
+    });
+
+    document.getElementById('modeTransit').addEventListener('click', () => {
+      state.mode = 'transit';
+      saveState();
+      updateModeButtons();
+      renderEvents();
+      renderSuggestedStrip();
+      updateMetrics();
+    });
+
+    document.getElementById('modeFirstWave').addEventListener('click', () => {
+      state.mode = 'first_wave';
+      saveState();
+      updateModeButtons();
+      renderEvents();
+      renderSuggestedStrip();
+      updateMetrics();
+    });
+
+    document.getElementById('noCrewChange').addEventListener('change', e => {
+      state.noCrewChange = e.target.checked;
+      saveState();
+      renderEvents();
+      renderSuggestedStrip();
+      updateMetrics();
+    });
+
+    document.getElementById('addDelayBtn').addEventListener('click', () => addDelayCode());
+    document.getElementById('copyReportBtn').addEventListener('click', copyWhatsAppReport);
+
+    document.getElementById('openCatalogBtn').addEventListener('click', () => {
+      document.getElementById('catalogModal').classList.remove('hidden');
+      renderCatalog(document.getElementById('catalogSearch').value);
+    });
+    document.getElementById('closeCatalogBtn').addEventListener('click', () => {
+      document.getElementById('catalogModal').classList.add('hidden');
+    });
+    document.getElementById('catalogSearch').addEventListener('input', e => renderCatalog(e.target.value));
+
+    document.getElementById('clearAllBtn').addEventListener('click', () => {
+      document.getElementById('clearModal').classList.remove('hidden');
+    });
+    document.getElementById('cancelClearBtn').addEventListener('click', () => {
+      document.getElementById('clearModal').classList.add('hidden');
+    });
+    document.getElementById('confirmClearBtn').addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      state = defaultState();
+      document.getElementById('flightNum').value = '';
+      document.getElementById('tailPos').value = '';
+      document.getElementById('stdTime').value = '';
+      document.getElementById('tatAllowed').value = '40';
+      document.getElementById('clearModal').classList.add('hidden');
+      updateModeButtons();
+      renderEvents();
+      renderSuggestedStrip();
+      renderDelays();
+      updateMetrics();
+      updateTimer();
+      showToast('Datos limpiados');
+    });
+
+    window.addEventListener('beforeunload', saveState);
+    window.addEventListener('pagehide', saveState);
+
+    updateModeButtons();
+    renderEvents();
+    renderSuggestedStrip();
+    renderDelays();
+    updateMetrics();
+    updateTimer();
+    setInterval(updateTimer, 1000);
+  </script>
+
+  <!-- Registro del Service Worker PWA -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(console.error);
+      });
+    }
+  </script>
+</body>
+</html>

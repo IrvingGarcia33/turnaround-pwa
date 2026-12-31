@@ -1,4 +1,4 @@
-const CACHE_NAME = 'turnaround-ops-v1';
+const CACHE_NAME = 'turnaround-ops-v2';
 const ASSETS = [
   './',
   './index.html',

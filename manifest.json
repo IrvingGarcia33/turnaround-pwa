@@ -1,0 +1,19 @@
+{
+  "name": "Turnaround Ops Tracker",
+  "short_name": "Turnaround",
+  "description": "Control de tiempos de turnaround, timer ETD y sugerencias de códigos de demora Viva (DOC.OTP.001-25).",
+  "start_url": "./turnaround.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#090d16",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
